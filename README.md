@@ -57,13 +57,12 @@ The system continuously tracks and scores over **2,000 real n8n workflows** (sub
 - **Type:** Public search (Personal Access Token recommended for rate limits).
 - **Signals:** Stars and forks for repositories matching n8n workflow patterns.
 
-### 5. Google Trends (`trendspyg`) — Search-demand intelligence
-- **Type:** Public Google Trends Explore data via headless Chromium.
+### 5. Google Trends (`google-search-results` / SerpApi) — Search-demand intelligence
+- **Type:** Third-party managed API, `SERPAPI_KEY` required.
 - **Signals:** 0–100 relative-interest index and recent momentum for curated n8n terms.
 - **Country Segmentation:** First-class records for the US and India using the `geo` filter.
-
-> [!WARNING]
-> **Google Trends Infrastructure Limitation (Honest Reporting):** Google's anti-bot measures aggressively block automated headless-Chromium requests originating from cloud hosting IP ranges (including Render's data centers). While this collector works perfectly in local residential testing, it frequently fails in the cloud. **We do not mask this failure.** The system is designed to catch this, isolate the failure so other collectors aren't blocked, and honestly report a `status: "FAILURE"` to the `/status` observability endpoint. This demonstrates production-ready fault tolerance and observability.
+- **Why SerpApi?** Originally, this pipeline used headless Chromium to scrape Google Trends. However, Google's anti-bot measures immediately flag and block TCP connections originating from cloud data centers (like AWS/GCP/Render). We pivoted to SerpApi to offload residential proxy rotation.
+- **Free Tier Economics:** The collector groups 4 keywords into a single comparison query per country. This requires exactly 2 API calls per refresh. At a daily cron cadence (60 calls/month), it fits perfectly within SerpApi's generous 100-call/month free tier, ensuring this remains a **zero-cost production pipeline**.
 
 ---
 
