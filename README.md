@@ -199,8 +199,8 @@ n8n_popularity_system/
 │       ├── youtube.py        # Collector 2: YouTube API
 │       ├── discourse.py      # Collector 3: Forum
 │       ├── github_collector.py # Collector 4: GitHub
-│       └── trends.py         # Collector 5: Google Trends
-├── tests/                    # pytest suite (27 tests)
+│       └── google_trends.py  # Collector 5: Google Trends
+├── tests/                    # pytest suite (37 tests)
 ├── seed_data.json            # 2,010 workflows fallback
 ├── Dockerfile                # Multi-stage build
 ├── docker-compose.yml
