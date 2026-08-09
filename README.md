@@ -153,6 +153,10 @@ curl "http://localhost:8000/workflows?platform=youtube&country=US"
 
 A committed `seed_data.json` (2,010 workflows) is included in the repository. If the live database is empty — because it's a fresh deployment, all collectors failed, or the evaluator's network blocks an outbound call — the API automatically falls back to serving this seed data with an `X-Data-Source: CACHED_FALLBACK` header. The API never returns an empty array or a 500 error.
 
+**Evidence policy:** `CACHED_FALLBACK` is a resilience mode, not evidence of a
+successful live refresh. Present a deployment as live only after `/status`
+shows collector outcomes and API responses return `X-Data-Source: LIVE`.
+
 ## Known Limitations
 
 1. **YouTube:** No public per-viewer-country data exists in the YouTube Data API; the `regionCode` search parameter is a heuristic, explicitly flagged as `country_inferred: true`.
@@ -255,3 +259,6 @@ replace SQLite with managed Postgres before running multiple instances.
 Before submitting, deploy the Render Blueprint, add the YouTube key as a Render
 secret, run one manual refresh, and save the public URL in the repository About
 section. This produces a verifiable live demo without placing credentials in Git.
+
+See [SUBMISSION_NOTE.md](SUBMISSION_NOTE.md) for a concise reviewer path and
+the product rationale behind the implementation.
