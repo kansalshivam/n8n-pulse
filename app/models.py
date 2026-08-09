@@ -50,6 +50,11 @@ class Workflow(SQLModel, table=True):
     stars: Optional[int] = None
     forks: Optional[int] = None
 
+    # --- Google Trends evidence (relative 0-100 interest index) ---
+    trend_interest: Optional[float] = None
+    trend_momentum: Optional[float] = None
+    source_metadata: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+
     # --- Derived ratios ---
     like_to_view_ratio: Optional[float] = None
     comment_to_view_ratio: Optional[float] = None
@@ -78,4 +83,3 @@ class CollectorStatus(SQLModel, table=True):
     last_status: str = "NEVER_RUN"  # "SUCCESS" | "PARTIAL" | "FAILURE" | "NEVER_RUN"
     records_processed: int = 0
     last_error_message: Optional[str] = None
-

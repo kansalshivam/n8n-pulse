@@ -8,6 +8,7 @@ from app.scoring import (
     compute_forum_score,
     compute_templates_score,
     compute_github_score,
+    compute_google_score,
 )
 
 
@@ -100,3 +101,13 @@ class TestGitHubScore:
 
     def test_all_max(self):
         assert abs(compute_github_score(1.0, 1.0) - 1.0) < 1e-10
+
+
+class TestGoogleTrendsScore:
+    def test_interest_is_weighted_more_than_momentum(self):
+        interest_heavy = compute_google_score(1.0, 0.0)
+        momentum_heavy = compute_google_score(0.0, 1.0)
+        assert interest_heavy > momentum_heavy
+
+    def test_all_max(self):
+        assert compute_google_score(1.0, 1.0) == 1.0

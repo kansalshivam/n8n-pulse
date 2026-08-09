@@ -66,6 +66,7 @@ async def refresh_all_collectors():
         from app.collectors.youtube import collect_youtube_videos
         from app.collectors.discourse import collect_discourse_workflows
         from app.collectors.github_collector import collect_github_repos
+        from app.collectors.google_trends import collect_google_trends
         from app.collectors.trends import collect_trends_enrichment
         from app.scoring import compute_and_store_scores, upsert_workflows
 
@@ -74,6 +75,7 @@ async def refresh_all_collectors():
             "youtube": collect_youtube_videos,
             "discourse": collect_discourse_workflows,
             "github": collect_github_repos,
+            "google": collect_google_trends,
         }
 
         all_results: dict[str, list[dict]] = {}

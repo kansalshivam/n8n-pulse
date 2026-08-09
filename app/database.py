@@ -36,6 +36,40 @@ if settings.DATABASE_URL.startswith("sqlite"):
 def create_db_and_tables() -> None:
     """Create all tables defined in SQLModel metadata. Safe to call multiple times."""
     SQLModel.metadata.create_all(engine)
+    _apply_additive_sqlite_migrations()
+
+
+def _apply_additive_sqlite_migrations() -> None:
+    """Apply safe additive columns for SQLite databases created by earlier releases.
+
+    SQLModel's ``create_all`` intentionally does not alter an existing table.
+    These nullable evidence fields are backward-compatible, so adding them here
+    preserves existing local datasets without requiring a destructive rebuild.
+    """
+    if not settings.DATABASE_URL.startswith("sqlite"):
+        return
+
+    additions = {
+        "trend_interest": "FLOAT",
+        "trend_momentum": "FLOAT",
+        "source_metadata": "JSON",
+    }
+    with engine.begin() as conn:
+        table_exists = conn.execute(
+            text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow'")
+        ).first()
+        if not table_exists:
+            # A caller imported the database module before the SQLModel tables.
+            # ``create_all`` had no metadata to create yet; a later startup call
+            # after model import will create the table and run this migration.
+            return
+        columns = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(workflow)"))
+        }
+        for name, sql_type in additions.items():
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE workflow ADD COLUMN {name} {sql_type}"))
 
 
 @contextmanager

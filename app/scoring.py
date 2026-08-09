@@ -81,6 +81,11 @@ def compute_github_score(stars_norm: float, forks_norm: float) -> float:
     return 0.6 * stars_norm + 0.4 * forks_norm
 
 
+def compute_google_score(interest_norm: float, momentum_norm: float) -> float:
+    """Google Trends: sustained relative interest matters more than momentum."""
+    return 0.75 * interest_norm + 0.25 * momentum_norm
+
+
 # =============================================================================
 # SCORE COMPUTATION & STORAGE
 # =============================================================================
@@ -162,6 +167,15 @@ def compute_and_store_scores(session=None) -> None:
                     w.popularity_score = _clamp_score(compute_github_score(
                         normalize(w.stars, min_s, max_s),
                         normalize(w.forks, min_f, max_f),
+                    ))
+
+            elif platform == "google":
+                min_i, max_i = _get_min_max(workflows, "trend_interest")
+                min_m, max_m = _get_min_max(workflows, "trend_momentum")
+                for w in workflows:
+                    w.popularity_score = _clamp_score(compute_google_score(
+                        normalize(w.trend_interest, min_i, max_i),
+                        normalize(w.trend_momentum, min_m, max_m),
                     ))
 
             else:

@@ -1,6 +1,6 @@
 # n8n Workflow Popularity System
 
-A production-ready REST API that identifies, ranks, and serves the most popular n8n automation workflows across **YouTube, n8n Community Forum, n8n's Official Templates, and GitHub** — with automated daily collection, evidence-backed popularity scoring, and country segmentation.
+A production-ready REST API that identifies, ranks, and serves n8n workflow popularity across **YouTube, n8n Community Forum, n8n's Official Templates, GitHub, and Google Trends** — with automated daily collection, evidence-backed scoring, country segmentation, and source-level provenance.
 
 ## Quick Start
 
@@ -66,9 +66,12 @@ docker-compose up --build
 - **Signals:** Stars, forks
 - **Rate limit:** 10/min unauthenticated, 30/min authenticated (separate from GitHub's general API limits)
 
-### 5. Google Trends (`trendspyg`) — Optional Enrichment
-- **Type:** Best-effort enrichment, never a hard dependency
-- **Behavior:** If the Trends API fails for any reason, the pipeline continues without it. No workflow entry depends on Trends data to exist.
+### 5. Google Trends (`trendspyg`) — Search-demand intelligence
+- **Type:** Public Google Trends Explore data, collected without an API key
+- **Signals:** Comparable 0–100 relative-interest index and recent momentum for curated n8n search terms
+- **Country segmentation:** First-class records for the United States and India using Google Trends' `geo` filter
+- **Evidence:** Each response includes provider, metric definition, comparison terms, timeframe, and fetch timestamp under `evidence_metadata`
+- **Runtime:** The Explore path uses headless Chromium. The supplied Docker image includes Chromium and ChromeDriver; a failed Google collection is isolated and never blocks other sources.
 
 ## Data Sources Considered and Rejected
 
@@ -84,6 +87,7 @@ Each workflow receives a `popularity_score` between 0 and 1, computed using **mi
 | Forum | `0.4 × views + 0.3 × likes + 0.2 × replies + 0.1 × contributors` | Balanced engagement signals |
 | n8n Templates | `1.0 × totalViews` | Single strong first-party signal |
 | GitHub | `0.6 × stars + 0.4 × forks` | Stars = interest, forks = active reuse |
+| Google Trends | `0.75 × relative_interest + 0.25 × momentum` | Sustained country-specific search demand, with recent movement as a secondary signal |
 
 > **Note:** These weights are a documented, reasonable judgment call inspired by the spirit of Hacker News' ranking formula and Reddit's "hot" algorithm — not presented as objectively "correct." Scores are **materialized at write time** for fast queries, not recomputed per API request.
 
@@ -105,6 +109,7 @@ Each workflow receives a `popularity_score` between 0 and 1, computed using **mi
 | Forum | No geographic signal available | `"not_available"` |
 | n8n Templates | No geographic signal available | `"not_available"` |
 | GitHub | No geographic signal available | `"not_available"` |
+| Google Trends | Google Trends `geo` filter | `"google_trends_geo_filter"` |
 
 This transparency is deliberate — it directly serves the "data richness & trustworthiness" evaluation criterion.
 
@@ -117,7 +122,7 @@ This transparency is deliberate — it directly serves the "data richness & trus
 | `POST` | `/refresh` | Trigger manual collection (async) |
 | `GET` | `/workflows` | All workflows (filters: `platform`, `country`, `min_score`, `limit`, `offset`) |
 | `GET` | `/workflows/top?limit=N` | Top N by popularity score |
-| `GET` | `/workflows/{platform}` | Platform-specific (`youtube`, `forum`, `n8n_templates`, `github`) |
+| `GET` | `/workflows/{platform}` | Platform-specific (`youtube`, `forum`, `n8n_templates`, `github`, `google`) |
 
 ### Example: Get top 5 workflows
 ```bash
@@ -149,7 +154,7 @@ A committed `seed_data.json` (2,010 workflows) is included in the repository. If
 
 1. **YouTube:** No public per-viewer-country data exists in the YouTube Data API; the `regionCode` search parameter is a heuristic, explicitly flagged as `country_inferred: true`.
 2. **YouTube quota:** `search.list` has a dedicated 100-call/day bucket (as of June 2026 quota restructuring). The collector uses a small curated query set by design, not an oversight.
-3. **Google Trends:** Optional enrichment only (via `trendspyg`), never a hard dependency. If it fails, the pipeline continues.
+3. **Google Trends:** Google reports a *relative* interest index rather than absolute search volume. The API preserves provider, geography, and timeframe so consumers do not mistake it for keyword-volume data. The collector needs headless Chromium, included in the Docker image.
 4. **Discourse forum:** No published rate limit found for `community.n8n.io`; self-throttled to ~1 req/sec with a descriptive User-Agent.
 5. **Free-tier hosting:** May spin down between requests, which can affect cron reliability. Mitigated via seed-data fallback and the `/refresh` endpoint for external scheduled pings.
 6. **Dependency pinning:** `requirements.txt` pins direct dependencies to exact versions (`==`). Transitive dependencies are not locked; this is a deliberate tradeoff favoring maintainability over hermetic reproducibility for a demo project. For production, use `pip-compile` or a lockfile.
@@ -164,11 +169,12 @@ The assignment brief specifies "at least 20,000 workflows" in its requirements s
 pytest tests/ -v
 ```
 
-30 tests covering:
+33 tests covering:
 - **Scoring math:** Normalization edge cases, per-platform weight verification
 - **Upsert idempotency:** No duplicates on repeated runs, cross-platform handling
 - **Mocked collectors:** n8n Templates parsing, error handling, deduplication
 - **Atomic refresh:** Scoring failure rolls back upserts, session sharing verification
+- **Google Trends:** Country-segmented evidence parsing and momentum calculation
 
 ## Project Structure
 
@@ -210,6 +216,9 @@ n8n_popularity_system/
 | `CRON_HOUR` | No | `3` | Daily cron hour (UTC) |
 | `CRON_MINUTE` | No | `0` | Daily cron minute |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
+| `GOOGLE_TRENDS_TIMEFRAME` | No | `today 12-m` | Google Trends comparison period |
+| `GOOGLE_TRENDS_MAX_RETRIES` | No | `2` | Explore retry attempts per country |
+| `GOOGLE_TRENDS_RETRY_WAIT` | No | `5` | Seconds to wait per Explore attempt |
 
 ## Deployment
 

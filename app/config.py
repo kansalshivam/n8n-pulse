@@ -40,6 +40,11 @@ class Settings:
         "COLLECTOR_USER_AGENT", "n8n-workflow-popularity-tracker/1.0"
     )
 
+    # --- Google Trends collector ---
+    GOOGLE_TRENDS_TIMEFRAME: str = os.environ.get("GOOGLE_TRENDS_TIMEFRAME", "today 12-m")
+    GOOGLE_TRENDS_MAX_RETRIES: int = int(os.environ.get("GOOGLE_TRENDS_MAX_RETRIES", "2"))
+    GOOGLE_TRENDS_RETRY_WAIT: float = float(os.environ.get("GOOGLE_TRENDS_RETRY_WAIT", "5"))
+
 
 # Singleton instance — import this everywhere
 settings = Settings()

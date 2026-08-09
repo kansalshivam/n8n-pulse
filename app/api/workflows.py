@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Workflows"])
 
 SEED_PATH = Path(__file__).resolve().parent.parent.parent / "seed_data.json"
-VALID_PLATFORMS = {"youtube", "forum", "n8n_templates", "github"}
+VALID_PLATFORMS = {"youtube", "forum", "n8n_templates", "github", "google"}
 
 
 def _load_seed_data() -> list[dict]:
@@ -71,6 +71,10 @@ def _workflow_to_response(w: Workflow) -> dict:
         metrics["stars"] = w.stars
     if w.forks is not None:
         metrics["forks"] = w.forks
+    if w.trend_interest is not None:
+        metrics["google_trends_interest"] = _safe_float(w.trend_interest, 2)
+    if w.trend_momentum is not None:
+        metrics["google_trends_momentum"] = _safe_float(w.trend_momentum, 2)
     ratio_ltv = _safe_float(w.like_to_view_ratio)
     if ratio_ltv is not None:
         metrics["like_to_view_ratio"] = ratio_ltv
@@ -88,6 +92,7 @@ def _workflow_to_response(w: Workflow) -> dict:
         "country_basis": w.country_basis,
         "source_url": w.source_url,
         "description": w.description,
+        "evidence_metadata": w.source_metadata,
         "last_updated_at": w.last_updated_at.isoformat() if w.last_updated_at else None,
     }
 

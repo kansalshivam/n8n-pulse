@@ -7,6 +7,7 @@ import httpx
 import respx
 
 from app.collectors.n8n_templates import collect_n8n_templates
+from app.collectors.google_trends import collect_google_trends
 
 
 @pytest.mark.asyncio
@@ -75,3 +76,35 @@ async def test_n8n_templates_deduplicates():
         # Template ID 42 appears in both queries but should only appear once
         assert len(results) == 1
         assert results[0]["platform_id"] == "42"
+
+
+def test_google_trends_creates_country_segmented_evidence(monkeypatch):
+    """Google Trends records retain country, timeframe, and source evidence."""
+    payload = {
+        "averages": {"n8n workflow": 42, "n8n automation": 18},
+        "fetched_at": "2026-08-09T00:00:00+00:00",
+        "interest_over_time": [
+            {"values": {"n8n workflow": 20, "n8n automation": 10}, "is_partial": False},
+            {"values": {"n8n workflow": 40, "n8n automation": 20}, "is_partial": False},
+            {"values": {"n8n workflow": 60, "n8n automation": 30}, "is_partial": False},
+            {"values": {"n8n workflow": 80, "n8n automation": 40}, "is_partial": False},
+        ],
+    }
+
+    monkeypatch.setattr(
+        "app.collectors.google_trends.download_google_trends_comparison",
+        lambda *args, **kwargs: payload,
+    )
+
+    results = collect_google_trends(
+        terms=("n8n workflow", "n8n automation"),
+        countries=("US", "IN"),
+    )
+
+    assert len(results) == 4
+    assert {entry["country"] for entry in results} == {"US", "IN"}
+    assert all(entry["platform"] == "google" for entry in results)
+    assert all(entry["country_inferred"] is False for entry in results)
+    assert results[0]["trend_interest"] == 42.0
+    assert results[0]["trend_momentum"] == 40.0
+    assert results[0]["source_metadata"]["metric"] == "relative_interest_index_0_to_100"
