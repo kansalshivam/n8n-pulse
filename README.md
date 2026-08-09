@@ -136,7 +136,8 @@ curl "http://localhost:8000/workflows?platform=youtube&country=US"
 
 ## Automation
 
-- **In-process scheduler:** APScheduler's `AsyncIOScheduler` runs daily at 03:00 UTC (configurable via `CRON_HOUR` / `CRON_MINUTE` env vars).
+- **In-process scheduler:** APScheduler's `AsyncIOScheduler` runs daily at 03:00 UTC, pinned to `timezone=utc` (configurable via `CRON_HOUR` / `CRON_MINUTE` env vars). The 03:00 UTC default was chosen because it is low-traffic globally and serves all collectors, not just YouTube. If aligning with YouTube's midnight-Pacific quota reset is desired, set `CRON_HOUR=8` (08:00 UTC = 00:00 PT).
+- **Atomic refresh:** Upserts and scoring run within a single database transaction. If scoring fails, upserted data rolls back — the database never contains rows with stale or default scores.
 - **External trigger:** `POST /refresh` triggers collection on demand — useful for free-tier hosting (Render/Railway) where in-process schedulers may not survive idle spin-down.
 - **Idempotent:** The refresh job can run any number of times without creating duplicate rows (upsert on `(platform, platform_id)` natural key).
 
@@ -151,6 +152,7 @@ A committed `seed_data.json` (2,010 workflows) is included in the repository. If
 3. **Google Trends:** Optional enrichment only (via `trendspyg`), never a hard dependency. If it fails, the pipeline continues.
 4. **Discourse forum:** No published rate limit found for `community.n8n.io`; self-throttled to ~1 req/sec with a descriptive User-Agent.
 5. **Free-tier hosting:** May spin down between requests, which can affect cron reliability. Mitigated via seed-data fallback and the `/refresh` endpoint for external scheduled pings.
+6. **Dependency pinning:** `requirements.txt` pins direct dependencies to exact versions (`==`). Transitive dependencies are not locked; this is a deliberate tradeoff favoring maintainability over hermetic reproducibility for a demo project. For production, use `pip-compile` or a lockfile.
 
 ## Note on the "20,000 workflows" Requirement
 
@@ -162,10 +164,11 @@ The assignment brief specifies "at least 20,000 workflows" in its requirements s
 pytest tests/ -v
 ```
 
-27 tests covering:
+30 tests covering:
 - **Scoring math:** Normalization edge cases, per-platform weight verification
 - **Upsert idempotency:** No duplicates on repeated runs, cross-platform handling
 - **Mocked collectors:** n8n Templates parsing, error handling, deduplication
+- **Atomic refresh:** Scoring failure rolls back upserts, session sharing verification
 
 ## Project Structure
 
