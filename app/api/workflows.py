@@ -42,7 +42,7 @@ def _load_seed_data() -> list[dict]:
 def _safe_float(val: float | None, decimals: int = 6) -> float | None:
     """Sanitize float values for JSON output.
 
-    Fix #17: Python's json.dumps outputs 'Infinity'/'NaN' for inf/nan,
+    Python's json.dumps outputs 'Infinity'/'NaN' for inf/nan,
     which is invalid JSON per RFC 8259. Replace with None.
     """
     if val is None:
@@ -129,7 +129,7 @@ def list_workflows(
     Falls back to seed_data.json if the database is empty.
     """
     with get_session() as session:
-        # Fix #5: Check if DB has ANY workflows before applying fallback
+        # Check if DB has ANY workflows before applying fallback
         from sqlmodel import func
         db_total = session.exec(select(func.count()).select_from(Workflow)).one()
 

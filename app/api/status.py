@@ -52,7 +52,7 @@ async def refresh(background_tasks: BackgroundTasks):
     """Manually trigger a full collection run. Runs asynchronously in the background —
     returns immediately. Use GET /status to monitor progress.
 
-    Returns 409 if a refresh is already in progress (Fix #6).
+    Returns 409 if a refresh is already in progress.
     """
     from app.jobs import refresh_all_collectors, is_refresh_running
 
