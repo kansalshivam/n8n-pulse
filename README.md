@@ -119,6 +119,8 @@ This transparency is deliberate — it directly serves the "data richness & trus
 |--------|----------|-------------|
 | `GET` | `/health` | Liveness check |
 | `GET` | `/status` | Per-collector last-run status |
+| `GET` | `/insights/overview` | Portfolio coverage, score range, and data freshness |
+| `GET` | `/insights/quality` | Machine-readable source, score, and provenance checks |
 | `POST` | `/refresh` | Trigger manual collection (async) |
 | `GET` | `/workflows` | All workflows (filters: `platform`, `country`, `min_score`, `limit`, `offset`) |
 | `GET` | `/workflows/top?limit=N` | Top N by popularity score |
