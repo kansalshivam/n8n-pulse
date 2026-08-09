@@ -23,14 +23,14 @@ from app.models import CollectorStatus, Workflow
 
 logger = logging.getLogger(__name__)
 
-# Fix #6: Module-level lock prevents overlapping refresh executions
+# Module-level lock prevents overlapping refresh executions
 _refresh_lock = asyncio.Lock()
 
 
 def _sanitize_error(error: Exception) -> str:
     """Strip potential API keys/tokens from error messages before storage.
 
-    Fix #7: Prevents credential leakage via GET /status endpoint.
+    Prevents credential leakage via GET /status endpoint.
     Covers both URL query params (?key=...) and HTTP headers (Authorization: Bearer ...).
     """
     msg = str(error)[:500]
@@ -85,7 +85,7 @@ async def refresh_all_collectors():
                 last_run_timestamp=datetime.now(timezone.utc),
             )
             try:
-                # Fix #3: Handle both async and sync collectors properly
+                # Handle both async and sync collectors properly
                 if asyncio.iscoroutinefunction(fn):
                     result = await fn()
                 else:
@@ -103,7 +103,7 @@ async def refresh_all_collectors():
                 all_results[name] = []
                 status.last_status = "FAILURE"
                 status.records_processed = 0
-                status.last_error_message = _sanitize_error(e)  # Fix #7
+                status.last_error_message = _sanitize_error(e)
 
             finally:
                 # Persist collector status
@@ -120,6 +120,7 @@ async def refresh_all_collectors():
                     session.commit()
 
         # --- Upsert all collected workflows AND recalculate scores atomically ---
+        # Single session: if scoring fails, upserts are also rolled back.
         total_upserted = 0
         with get_session() as session:
             for platform_name, results in all_results.items():
@@ -127,11 +128,13 @@ async def refresh_all_collectors():
                     count = upsert_workflows(session, results)
                     total_upserted += count
                     logger.info(f"Upserted {count} workflows from {platform_name}")
-            session.commit()
 
-        # Recalculate popularity scores (reads all rows, writes scores, commits)
-        logger.info("Recalculating popularity scores...")
-        compute_and_store_scores()
+            # Score within the same session — no separate commit between upsert and scoring
+            logger.info("Recalculating popularity scores...")
+            compute_and_store_scores(session=session)
+
+            # Single commit: upserts + scores persisted together
+            session.commit()
         logger.info(f"Scoring complete. Total workflows upserted this run: {total_upserted}")
 
         # --- Optional: Trends enrichment (NEVER blocks) ---
@@ -146,7 +149,7 @@ async def refresh_all_collectors():
             trends_status.last_error_message = None
             logger.info(f"Trends enrichment: {trends_status.last_status}")
 
-            # Fix #4: Wire trends data to matching Workflow rows
+            # Wire trends data to matching Workflow rows
             if trends_data:
                 _store_trends_data(trends_data)
 
@@ -174,7 +177,7 @@ async def refresh_all_collectors():
 def _store_trends_data(trends_data: dict) -> None:
     """Write Google Trends enrichment data to matching Workflow rows.
 
-    Fix #4: This was previously missing — trends data was collected but never saved.
+    Previously missing — trends data was collected but never saved.
 
     Matching strategy: for each trend keyword, find workflows whose name contains
     the keyword (case-insensitive) and attach the trend data as JSON.

@@ -94,13 +94,22 @@ def _get_min_max(workflows: list[Workflow], attr: str) -> tuple[float, float]:
     return float(min(values)), float(max(values))
 
 
-def compute_and_store_scores() -> None:
+def compute_and_store_scores(session=None) -> None:
     """Recompute popularity_score for ALL workflows in the database.
 
     Groups workflows by platform, normalizes metrics within each platform,
     applies the platform-specific formula, and writes scores back to DB.
+
+    Args:
+        session: Optional database session. When provided, scoring operates
+                 within the caller's transaction (caller is responsible for
+                 commit). When omitted, creates and commits its own session.
     """
-    with get_session() as session:
+    owns_session = session is None
+    if owns_session:
+        session = get_session().__enter__()
+
+    try:
         all_workflows = session.exec(select(Workflow)).all()
 
         if not all_workflows:
@@ -163,8 +172,12 @@ def compute_and_store_scores() -> None:
             for w in workflows:
                 session.add(w)
 
-        session.commit()
+        if owns_session:
+            session.commit()
         logger.info(f"Scoring complete for {len(all_workflows)} total workflows.")
+    finally:
+        if owns_session:
+            session.close()
 
 
 # =============================================================================
