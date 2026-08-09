@@ -1,0 +1,17 @@
+# Prevent secrets and unnecessary files from being copied into Docker image layers
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.db
+tests/
+*.md
+!README.md
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
