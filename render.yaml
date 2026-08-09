@@ -7,7 +7,6 @@ services:
     dockerContext: .
     healthCheckPath: /ready
     autoDeployTrigger: checksPass
-    maxShutdownDelaySeconds: 60
     disk:
       name: n8n-pulse-data
       mountPath: /var/data
