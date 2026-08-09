@@ -52,6 +52,8 @@ def collect_google_trends(
     browser or rate-limit issue never blocks the rest of the refresh.
     """
     results: list[dict] = []
+    failed_countries: list[str] = []
+    last_error: Exception | None = None
     for country in countries:
         try:
             comparison = download_google_trends_comparison(
@@ -98,4 +100,17 @@ def collect_google_trends(
             logger.info("Google Trends %s: %s terms collected", country, len(terms))
         except Exception as exc:
             logger.warning("Google Trends collection failed for %s: %s", country, exc)
+            failed_countries.append(country)
+            last_error = exc
+
+    # If every country failed, propagate the failure so jobs.py records
+    # status=FAILURE instead of the misleading SUCCESS with 0 records.
+    if not results and failed_countries:
+        raise RuntimeError(
+            f"Google Trends collection failed for all {len(failed_countries)} "
+            f"region(s): {', '.join(failed_countries)}. "
+            f"Likely cause: Google anti-bot blocking from cloud hosting IP. "
+            f"Last error: {last_error}"
+        )
+
     return results
