@@ -1,0 +1,61 @@
+### n8n Workflow Popularity System — API Examples
+### Use with VS Code REST Client extension or IntelliJ HTTP Client
+
+### Variables
+@base = http://localhost:8000
+
+###
+# Health Check
+GET {{base}}/health
+
+###
+# Collector Status — see when each collector last ran
+GET {{base}}/status
+
+###
+# Trigger a manual collection refresh
+POST {{base}}/refresh
+
+###
+# All workflows (paginated)
+GET {{base}}/workflows?limit=20&offset=0
+
+###
+# Top 10 workflows by popularity score
+GET {{base}}/workflows/top?limit=10
+
+###
+# Filter by platform — YouTube
+GET {{base}}/workflows/youtube
+
+###
+# Filter by platform — n8n Templates
+GET {{base}}/workflows/n8n_templates
+
+###
+# Filter by platform — Discourse Forum
+GET {{base}}/workflows/forum
+
+###
+# Filter by platform — GitHub
+GET {{base}}/workflows/github
+
+###
+# Filter by country — US
+GET {{base}}/workflows?country=US
+
+###
+# Filter by country — India
+GET {{base}}/workflows?country=IN
+
+###
+# Filter by minimum popularity score
+GET {{base}}/workflows?min_score=0.5
+
+###
+# Combined filters — US YouTube workflows with high engagement
+GET {{base}}/workflows?platform=youtube&country=US&min_score=0.3&limit=10
+
+###
+# Interactive API docs (Swagger UI)
+# Open in browser: http://localhost:8000/docs
