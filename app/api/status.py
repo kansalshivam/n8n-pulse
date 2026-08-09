@@ -9,7 +9,7 @@ Health and status endpoints for observability.
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from sqlmodel import select
+from sqlmodel import select, text
 
 from app.database import get_session
 from app.models import CollectorStatus
@@ -24,6 +24,18 @@ def health():
         "status": "healthy",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@router.get("/ready")
+def readiness():
+    """Readiness probe that verifies the configured database is reachable."""
+    try:
+        with get_session() as session:
+            session.exec(text("SELECT 1")).one()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+
+    return {"status": "ready", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @router.get("/status")
