@@ -67,9 +67,6 @@ class Workflow(SQLModel, table=True):
     country_inferred: bool = Field(default=True)
     country_basis: Optional[str] = None  # Human-readable heuristic explanation
 
-    # --- Trends enrichment (optional JSON blob) ---
-    trends_data: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-
     # --- Timestamps ---
     first_seen_at: datetime = Field(default_factory=_utcnow)
     last_updated_at: datetime = Field(default_factory=_utcnow)
