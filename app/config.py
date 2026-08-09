@@ -19,6 +19,7 @@ class Settings:
 
     # --- Required ---
     YOUTUBE_API_KEY: str = os.environ.get("YOUTUBE_API_KEY", "")
+    SERPAPI_KEY: str = os.environ.get("SERPAPI_KEY", "")
 
     # --- Optional ---
     GITHUB_TOKEN: str | None = os.environ.get("GITHUB_TOKEN") or None

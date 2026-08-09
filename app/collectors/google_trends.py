@@ -1,7 +1,7 @@
-"""Google Trends collector for country-segmented n8n search demand.
+"""Google Trends collector for country-segmented n8n search demand via SerpApi.
 
 The collector compares a small, curated set of n8n workflow terms on Google's
-shared 0-100 relative-interest scale.  Each record preserves its geography,
+shared 0-100 relative-interest scale. Each record preserves its geography,
 timeframe, provider, and observed values so clients can interpret the score
 without treating it as absolute search volume.
 """
@@ -9,9 +9,10 @@ without treating it as absolute search volume.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
-from trendspyg import download_google_trends_comparison
+from serpapi import GoogleSearch
 
 from app.config import settings
 
@@ -26,13 +27,22 @@ GOOGLE_TRENDS_TERMS = (
 COUNTRIES = ("US", "IN")
 
 
-def _momentum(points: list[dict], keyword: str) -> float | None:
+def _momentum(timeline_data: list[dict], keyword: str) -> float | None:
     """Return the change in relative interest from early to recent observations."""
-    values = [
-        point.get("values", {}).get(keyword)
-        for point in points
-        if not point.get("is_partial") and isinstance(point.get("values", {}).get(keyword), (int, float))
-    ]
+    values = []
+    for point in timeline_data:
+        # Ignore partial data (usually the last point is incomplete)
+        if point.get("is_partial"):
+            continue
+            
+        # Find the value for our specific keyword in this timeframe
+        for val_dict in point.get("values", []):
+            if val_dict.get("query") == keyword:
+                val = val_dict.get("extracted_value")
+                if isinstance(val, (int, float)):
+                    values.append(val)
+                break
+                
     if len(values) < 2:
         return None
     window = min(4, len(values) // 2)
@@ -45,33 +55,62 @@ def collect_google_trends(
     terms: tuple[str, ...] = GOOGLE_TRENDS_TERMS,
     countries: tuple[str, ...] = COUNTRIES,
 ) -> list[dict]:
-    """Collect country-specific Google Trends evidence for curated n8n terms.
-
-    ``trendspyg`` uses a headless browser because Google does not expose a
-    stable public Explore API.  A failed region is isolated so a transient
-    browser or rate-limit issue never blocks the rest of the refresh.
+    """Collect country-specific Google Trends evidence via SerpApi.
+    
+    This replaces headless Chromium scraping with a managed API to bypass
+    cloud IP blocking (e.g., Render datacenter IPs).
     """
+    if not settings.SERPAPI_KEY:
+        logger.warning("SERPAPI_KEY is not set. Google Trends collection will be skipped.")
+        return []
+
     results: list[dict] = []
     failed_countries: list[str] = []
     last_error: Exception | None = None
+    
+    # SerpApi requires comma-separated terms for a comparison query
+    q_param = ",".join(terms)
+
     for country in countries:
         try:
-            comparison = download_google_trends_comparison(
-                terms,
-                geo=country,
-                timeframe=settings.GOOGLE_TRENDS_TIMEFRAME,
-                include_geo=False,
-                max_retries=settings.GOOGLE_TRENDS_MAX_RETRIES,
-                retry_wait=settings.GOOGLE_TRENDS_RETRY_WAIT,
-            )
-            averages = comparison.get("averages", {})
-            points = comparison.get("interest_over_time", [])
-            fetched_at = comparison.get("fetched_at")
+            params = {
+                "engine": "google_trends",
+                "q": q_param,
+                "geo": country,
+                "data_type": "TIMESERIES",
+                "date": settings.GOOGLE_TRENDS_TIMEFRAME,
+                "api_key": settings.SERPAPI_KEY,
+            }
+            
+            search = GoogleSearch(params)
+            response = search.get_dict()
+            
+            if "error" in response:
+                raise RuntimeError(f"SerpApi error: {response['error']}")
+                
+            timeline_data = response.get("interest_over_time", {}).get("timeline_data", [])
+            
+            # Compute averages from the timeline
+            averages = {}
+            counts = {}
+            for point in timeline_data:
+                for val_dict in point.get("values", []):
+                    kw = val_dict.get("query")
+                    val = val_dict.get("extracted_value")
+                    if isinstance(val, (int, float)):
+                        averages[kw] = averages.get(kw, 0) + val
+                        counts[kw] = counts.get(kw, 0) + 1
+                        
+            for kw in counts:
+                averages[kw] = averages[kw] / counts[kw]
+
+            fetched_at = datetime.now(timezone.utc).isoformat()
 
             for term in terms:
                 interest = averages.get(term)
                 if not isinstance(interest, (int, float)):
                     continue
+                    
                 results.append({
                     "platform": "google",
                     "platform_id": f"{country}:{term.lower().replace(' ', '-')}",
@@ -85,9 +124,9 @@ def collect_google_trends(
                         f"date={quote_plus(settings.GOOGLE_TRENDS_TIMEFRAME)}&geo={country}&q={quote_plus(term)}"
                     ),
                     "trend_interest": float(interest),
-                    "trend_momentum": _momentum(points, term),
+                    "trend_momentum": _momentum(timeline_data, term),
                     "source_metadata": {
-                        "provider": "Google Trends",
+                        "provider": "Google Trends (SerpApi)",
                         "metric": "relative_interest_index_0_to_100",
                         "timeframe": settings.GOOGLE_TRENDS_TIMEFRAME,
                         "fetched_at": fetched_at,
@@ -97,19 +136,16 @@ def collect_google_trends(
                     "country_inferred": False,
                     "country_basis": "google_trends_geo_filter",
                 })
-            logger.info("Google Trends %s: %s terms collected", country, len(terms))
+            logger.info("Google Trends %s: %s terms collected via SerpApi", country, len(terms))
         except Exception as exc:
             logger.warning("Google Trends collection failed for %s: %s", country, exc)
             failed_countries.append(country)
             last_error = exc
 
-    # If every country failed, propagate the failure so jobs.py records
-    # status=FAILURE instead of the misleading SUCCESS with 0 records.
     if not results and failed_countries:
         raise RuntimeError(
-            f"Google Trends collection failed for all {len(failed_countries)} "
+            f"Google Trends collection via SerpApi failed for all {len(failed_countries)} "
             f"region(s): {', '.join(failed_countries)}. "
-            f"Likely cause: Google anti-bot blocking from cloud hosting IP. "
             f"Last error: {last_error}"
         )
 

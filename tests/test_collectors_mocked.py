@@ -79,22 +79,50 @@ async def test_n8n_templates_deduplicates():
 
 
 def test_google_trends_creates_country_segmented_evidence(monkeypatch):
-    """Google Trends records retain country, timeframe, and source evidence."""
+    """Google Trends records retain country, timeframe, and source evidence via SerpApi."""
     payload = {
-        "averages": {"n8n workflow": 42, "n8n automation": 18},
-        "fetched_at": "2026-08-09T00:00:00+00:00",
-        "interest_over_time": [
-            {"values": {"n8n workflow": 20, "n8n automation": 10}, "is_partial": False},
-            {"values": {"n8n workflow": 40, "n8n automation": 20}, "is_partial": False},
-            {"values": {"n8n workflow": 60, "n8n automation": 30}, "is_partial": False},
-            {"values": {"n8n workflow": 80, "n8n automation": 40}, "is_partial": False},
-        ],
+        "interest_over_time": {
+            "timeline_data": [
+                {
+                    "values": [
+                        {"query": "n8n workflow", "extracted_value": 20},
+                        {"query": "n8n automation", "extracted_value": 10},
+                    ],
+                    "is_partial": False
+                },
+                {
+                    "values": [
+                        {"query": "n8n workflow", "extracted_value": 40},
+                        {"query": "n8n automation", "extracted_value": 20},
+                    ],
+                    "is_partial": False
+                },
+                {
+                    "values": [
+                        {"query": "n8n workflow", "extracted_value": 60},
+                        {"query": "n8n automation", "extracted_value": 30},
+                    ],
+                    "is_partial": False
+                },
+                {
+                    "values": [
+                        {"query": "n8n workflow", "extracted_value": 80},
+                        {"query": "n8n automation", "extracted_value": 40},
+                    ],
+                    "is_partial": False
+                },
+            ]
+        }
     }
 
-    monkeypatch.setattr(
-        "app.collectors.google_trends.download_google_trends_comparison",
-        lambda *args, **kwargs: payload,
-    )
+    class MockGoogleSearch:
+        def __init__(self, params):
+            pass
+        def get_dict(self):
+            return payload
+
+    monkeypatch.setattr("app.collectors.google_trends.GoogleSearch", MockGoogleSearch)
+    monkeypatch.setattr("app.collectors.google_trends.settings.SERPAPI_KEY", "mock_key")
 
     results = collect_google_trends(
         terms=("n8n workflow", "n8n automation"),
@@ -105,6 +133,10 @@ def test_google_trends_creates_country_segmented_evidence(monkeypatch):
     assert {entry["country"] for entry in results} == {"US", "IN"}
     assert all(entry["platform"] == "google" for entry in results)
     assert all(entry["country_inferred"] is False for entry in results)
-    assert results[0]["trend_interest"] == 42.0
+    
+    # Averages: (20+40+60+80)/4 = 50.0
+    assert results[0]["trend_interest"] == 50.0
+    
+    # Momentum: (60+80)/2 - (20+40)/2 = 70 - 30 = 40.0
     assert results[0]["trend_momentum"] == 40.0
     assert results[0]["source_metadata"]["metric"] == "relative_interest_index_0_to_100"
