@@ -118,6 +118,7 @@ This transparency is deliberate — it directly serves the "data richness & trus
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/health` | Liveness check |
+| `GET` | `/ready` | Database-backed deployment readiness check |
 | `GET` | `/status` | Per-collector last-run status |
 | `GET` | `/insights/overview` | Portfolio coverage, score range, and data freshness |
 | `GET` | `/insights/quality` | Machine-readable source, score, and provenance checks |
@@ -171,12 +172,13 @@ The assignment brief specifies "at least 20,000 workflows" in its requirements s
 pytest tests/ -v
 ```
 
-33 tests covering:
+37 tests covering:
 - **Scoring math:** Normalization edge cases, per-platform weight verification
 - **Upsert idempotency:** No duplicates on repeated runs, cross-platform handling
 - **Mocked collectors:** n8n Templates parsing, error handling, deduplication
 - **Atomic refresh:** Scoring failure rolls back upserts, session sharing verification
 - **Google Trends:** Country-segmented evidence parsing and momentum calculation
+- **Release surface:** Database readiness and the operator dashboard
 
 ## Project Structure
 
@@ -224,5 +226,32 @@ n8n_popularity_system/
 
 ## Deployment
 
-Recommended: **Render** or **Railway** free tier with persistent disk for SQLite.
-For production: swap SQLite for Postgres (Neon/Supabase free tier) to survive redeploys.
+### Render blueprint
+
+The committed `render.yaml` deploys the Docker image with `/ready` as Render's
+database-backed health check and mounts SQLite at `/var/data/app.db`. It uses a
+Starter web service because Render persistent disks require a paid service.
+
+1. In Render, select **New +** → **Blueprint** and connect this repository.
+2. Confirm the `n8n-pulse` Blueprint configuration.
+3. Add `YOUTUBE_API_KEY` as a secret. `GITHUB_TOKEN` is optional.
+4. Deploy, then open `/`, `/docs`, and `/insights/quality` on the Render URL.
+
+The Blueprint auto-deploys only after GitHub Actions passes. For a zero-cost
+demo, remove the disk and accept ephemeral SQLite storage; for a scaled system,
+replace SQLite with managed Postgres before running multiple instances.
+
+## Submission Checklist
+
+| Assignment expectation | Delivery evidence |
+|---|---|
+| Multi-source popularity evidence | Five collectors: YouTube, Discourse, Google Trends, n8n Templates, and GitHub |
+| U.S. and India segmentation | Explicit country fields and provenance; direct Google Trends geo filters |
+| REST API | `/workflows`, `/workflows/top`, platform routes, `/insights/*`, and OpenAPI docs |
+| Automation | UTC-pinned APScheduler job plus manual, non-overlapping `/refresh` trigger |
+| Production operation | Atomic writes, collector status, database readiness, Docker health check, and CI container smoke test |
+| Reviewer experience | Live dashboard at `/`, documented setup, committed fallback dataset, and API examples |
+
+Before submitting, deploy the Render Blueprint, add the YouTube key as a Render
+secret, run one manual refresh, and save the public URL in the repository About
+section. This produces a verifiable live demo without placing credentials in Git.

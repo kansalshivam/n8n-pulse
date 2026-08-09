@@ -82,7 +82,7 @@ app = FastAPI(
         "Provides REST API access to scored, segmented workflow data with "
         "automated daily collection."
     ),
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -98,9 +98,11 @@ app.add_middleware(
 from app.api.status import router as status_router
 from app.api.workflows import router as workflows_router
 from app.api.insights import router as insights_router
+from app.api.dashboard import router as dashboard_router
 
 app.include_router(status_router)
 app.include_router(workflows_router)
 app.include_router(insights_router)
+app.include_router(dashboard_router)
 
 logger.info("All routers registered. Application ready.")

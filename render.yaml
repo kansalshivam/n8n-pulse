@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: n8n-pulse
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    autoDeployTrigger: checksPass
+    maxShutdownDelaySeconds: 60
+    disk:
+      name: n8n-pulse-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/data/app.db
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CRON_HOUR
+        value: "3"
+      - key: CRON_MINUTE
+        value: "0"
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
